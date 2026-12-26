@@ -1,0 +1,15 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>אילן המשפחה</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f1e6;color:#1d3b36;font:600 22px/1.5 system-ui,Arial;text-align:center}p{padding:24px;max-width:24em}</style></head>
+<body><p id="m" role="status">פותח את האילן…</p><script>
+(async()=>{const m=document.getElementById('m'),k=location.hash.slice(1);
+ if(!k){m.textContent='הקישור לא מלא. בקשו מגלעד לשלוח אותו שוב.';return}
+ let step='net';
+ try{const r=await fetch('tree.bin');if(!r.ok)throw 0;const b=new Uint8Array(await r.arrayBuffer());step='key';
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k));
+  const c=await crypto.subtle.importKey('raw',h,'AES-GCM',false,['decrypt']);
+  const t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},c,b.slice(12)));
+  document.open();document.write(t);document.close();
+ }catch(e){m.textContent=step==='net'?'אין חיבור לאינטרנט. נסו שוב בעוד רגע.':'הקישור לא תקין. בקשו מגלעד לשלוח אותו שוב.'}
+})();
+</script></body></html>
