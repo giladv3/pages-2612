@@ -1,0 +1,67 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="strict-origin"><title>מפה</title>
+<style>
+html,body,#map{margin:0;height:100%;width:100%}body{font:600 14px/1 Arial,sans-serif}
+.pt{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
+.pt span{box-sizing:border-box;display:grid;place-items:center;min-width:var(--s);height:var(--s);padding:0 4px;border-radius:99px;background:#167766;color:#fff;border:2px solid #fff;box-shadow:0 1px 5px #0008;font:700 13px/1 Arial;direction:ltr}
+.pt.house span{border-radius:7px;background:#c2410c;height:28px;min-width:28px}.pt.house.near span{background:#fff;color:#9a3412;border:2px dashed #c2410c}
+.pt.now span{outline:3px solid #111;outline-offset:1px}.pt:focus-visible{outline:3px solid #1d4ed8;border-radius:12px}.pt:hover{z-index:9}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+</style></head><body><div id="map"></div><script>
+/* This page holds no family data. The tree page sends it numbered points only: no names, no addresses, no dates. */
+(()=>{
+ const KEY='AIzaSyCz1YfMn_Xqy_4lWRK45FGacMdTyrT7mnc',tell=m=>parent.postMessage(m,'*'),fail=why=>tell({t:'fail',why});
+ let map,layer,pts=[],wait=null;
+ const house='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6"/></svg>';
+ function groups(proj,zoom){
+  const seen=[],near=zoom>=11;
+  for(const p of pts){
+   if(p.h&&!near)continue;
+   const q=proj.fromLatLngToDivPixel(new google.maps.LatLng(p.lat,p.lng)),r=p.h?30:36;
+   const g=seen.find(g=>!!g.h===!!p.h&&Math.hypot(g.x-q.x,g.y-q.y)<r);
+   if(g){g.ks.push(p);g.n+=p.n;g.now||=p.now}else seen.push({x:q.x,y:q.y,ks:[p],n:p.n,h:p.h,e:p.e,now:p.now});
+  }
+  return seen;
+ }
+ function start(){
+  class Layer extends google.maps.OverlayView{
+   onAdd(){this.box=document.createElement('div');this.getPanes().overlayMouseTarget.append(this.box);google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.box)}
+   draw(){
+    if(!this.box)return;const z=map.getZoom();
+    this.box.replaceChildren(...groups(this.getProjection(),z).map(g=>{
+     const b=document.createElement('button');b.type='button';b.className='pt'+(g.h?' house'+(g.ks.every(k=>k.e)?'':' near'):'')+(g.now?' now':'');
+     b.style.left=g.x+'px';b.style.top=g.y+'px';b.style.setProperty('--s',Math.min(42,24+Math.sqrt(g.n)*2.4)+'px');
+     b.innerHTML='<span>'+(g.h?(g.ks.length>1?g.ks.length:house):g.n)+'</span>';
+     b.setAttribute('aria-label',g.h?(g.ks.length>1?g.ks.length+' בתים':'בית'):g.n+' אירועים');
+     b.onclick=()=>{
+      if(g.ks.length>1&&z<(g.h?19:12)){const o=new google.maps.LatLngBounds;g.ks.forEach(k=>o.extend(k));map.fitBounds(o,70);
+       google.maps.event.addListenerOnce(map,'idle',()=>{if(map.getZoom()<=z)map.setZoom(z+2)})}
+      else tell({t:'pick',ks:g.ks.map(k=>k.k)});
+     };return b}));
+   }
+   onRemove(){this.box.remove();this.box=null}
+  }
+  map=new google.maps.Map(document.getElementById('map'),{center:{lat:48.5,lng:17},zoom:5,minZoom:2,gestureHandling:'greedy',mapTypeId:'roadmap',clickableIcons:false,streetViewControl:false,fullscreenControl:false,rotateControl:false,scaleControl:true,
+   mapTypeControl:true,mapTypeControlOptions:{mapTypeIds:['roadmap','hybrid','terrain'],position:google.maps.ControlPosition.TOP_LEFT}});
+  layer=new Layer;layer.setMap(map);
+  new MutationObserver(()=>{if(document.querySelector('.gm-err-container'))fail('key')}).observe(document.getElementById('map'),{childList:true,subtree:true});
+  google.maps.event.addListenerOnce(map,'tilesloaded',()=>tell({t:'tiles'}));
+  tell({t:'ready'});if(wait)take(wait);
+ }
+ function take(m){
+  if(!map){wait={...wait,...m};return}
+  if(m.pts){pts=m.pts;layer.draw()}
+  if(m.kind)map.setMapTypeId(m.kind);
+  if(m.fit?.length){
+   if(m.fit.length===1){map.setCenter(m.fit[0]);map.setZoom(m.zoom||10)}
+   else{const o=new google.maps.LatLngBounds;m.fit.forEach(p=>o.extend(p));map.fitBounds(o,24)}
+  }
+  if(m.by)map.setZoom(map.getZoom()+m.by);
+ }
+ addEventListener('message',e=>{if(e.source===parent&&e.data&&typeof e.data==='object')take(e.data)});
+ window.gm_authFailure=()=>fail('key');window.go=start;
+ const s=document.createElement('script');s.async=true;s.onerror=()=>fail('net');
+ s.src='https://maps.googleapis.com/maps/api/js?v=quarterly&loading=async&callback=go&language=he&region=IL'+(KEY?'&key='+encodeURIComponent(KEY):'');
+ document.head.append(s);
+})();
+</script></body></html>
